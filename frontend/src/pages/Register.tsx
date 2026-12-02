@@ -1,6 +1,12 @@
-import { useMutation } from "@tanstack/react-query";
+﻿import { useMutation } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Mail, UserRound } from "lucide-react";
+import Brand from "../components/layout/Brand";
+import {
+  Button,
+  Input,
+  PageHeader,
+  PasswordInput,
+} from "../components/common/UI";
 import { useForm } from "react-hook-form";
 import toast from "react-hot-toast";
 import { Link, useNavigate } from "react-router-dom";
@@ -34,52 +40,50 @@ export default function Register() {
   });
 
   return (
-    <main className="page-shell flex min-h-[calc(100vh-4rem)] items-center justify-center py-10">
-      <section className="surface w-full max-w-md p-6">
-        <h1 className="text-2xl font-bold text-slate-950">Create your account</h1>
-        <p className="mt-2 text-sm text-slate-500">Start uploading and sharing files securely.</p>
-
-        <form className="mt-6 space-y-4" onSubmit={handleSubmit((values) => mutation.mutate(values))}>
-          <div>
-            <label className="field-label" htmlFor="name">
-              Name
-            </label>
-            <div className="relative mt-2">
-              <UserRound className="pointer-events-none absolute left-3 top-3 text-slate-400" size={17} />
-              <input id="name" className="input-field pl-10" {...register("name")} />
-            </div>
-            {errors.name && <p className="mt-1 text-sm text-red-600">{errors.name.message}</p>}
-          </div>
-
-          <div>
-            <label className="field-label" htmlFor="email">
-              Email
-            </label>
-            <div className="relative mt-2">
-              <Mail className="pointer-events-none absolute left-3 top-3 text-slate-400" size={17} />
-              <input id="email" type="email" className="input-field pl-10" {...register("email")} />
-            </div>
-            {errors.email && <p className="mt-1 text-sm text-red-600">{errors.email.message}</p>}
-          </div>
-
-          <div>
-            <label className="field-label" htmlFor="password">
-              Password
-            </label>
-            <input id="password" type="password" className="input-field mt-2" {...register("password")} />
-            {errors.password && (
-              <p className="mt-1 text-sm text-red-600">{errors.password.message}</p>
-            )}
-          </div>
-
-          <button type="submit" className="btn-primary w-full" disabled={mutation.isPending}>
+    <main className="auth-page page-shell">
+      <section className="auth-panel">
+        <Brand />
+        <PageHeader
+          eyebrow="Get started"
+          title="Create your"
+          accent="private"
+          suffix=" space"
+          description="Start uploading and sharing files securely."
+        />
+        <form
+          className="form-stack"
+          onSubmit={handleSubmit((values) => mutation.mutate(values))}
+        >
+          <Input
+            id="name"
+            label="Name"
+            autoComplete="name"
+            error={errors.name?.message}
+            {...register("name")}
+          />
+          <Input
+            id="email"
+            label="Email"
+            type="email"
+            autoComplete="email"
+            error={errors.email?.message}
+            {...register("email")}
+          />
+          <PasswordInput
+            id="password"
+            label="Password"
+            autoComplete="new-password"
+            strength
+            error={errors.password?.message}
+            {...register("password")}
+          />
+          <Button type="submit" busy={mutation.isPending} className="w-full">
             {mutation.isPending ? "Creating account..." : "Register"}
-          </button>
+          </Button>
         </form>
-
-        <p className="mt-5 text-center text-sm text-slate-500">
+        <p className="auth-switch">
           Already have an account?{" "}
-          <Link to="/login" className="font-semibold text-slate-950 hover:underline">
+          <Link to="/login" className="text-link">
             Login
           </Link>
         </p>

@@ -1,6 +1,9 @@
-import { useMemo, useRef, useState } from "react";
+﻿import { useMemo, useRef, useState } from "react";
 import type { DragEvent } from "react";
-import { CheckCircle2, CloudUpload, FileWarning, ShieldCheck, X } from "lucide-react";
+import { CloudUpload, ShieldCheck } from "lucide-react";
+import { Button, Chip, Dropzone, FieldError, ProgressBar } from "../common/UI";
+import { LineIllustration } from "../landing/LandingVisuals";
+import UploadCard from "./UploadCard";
 import toast from "react-hot-toast";
 
 import { getApiError } from "../../api/axios";
@@ -57,7 +60,7 @@ export default function FileUpload() {
           toast.error(getApiError(error, "Upload failed."));
           setProgress(0);
         },
-      },
+      }
     );
   }
 
@@ -88,24 +91,25 @@ export default function FileUpload() {
     : "Files are scanned before they are stored.";
 
   return (
-    <section className="surface p-5">
-      <div className="flex items-center justify-between gap-4">
+    <section
+      id="file-upload"
+      className="upload-section"
+      aria-labelledby="upload-heading"
+      tabIndex={-1}
+    >
+      <div className="section-heading">
         <div>
-          <h2 className="text-lg font-semibold text-slate-950">Upload file</h2>
-          <p className="mt-1 text-sm text-slate-500">
-            PDF, DOCX, TXT, PNG, JPG, JPEG up to {MAX_FILE_SIZE_MB} MB.
-          </p>
+          <p className="eyebrow">Upload</p>
+          <h2 id="upload-heading">A safer place for your files.</h2>
+          <p>PDF, DOCX, TXT, PNG, JPG, JPEG up to {MAX_FILE_SIZE_MB} MB.</p>
         </div>
-        <div className="flex items-center gap-1.5 whitespace-nowrap rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 sm:text-sm">
-          <ShieldCheck size={15} className="shrink-0" />
+        <span className="chip">
+          <ShieldCheck size={16} />
           Malware scan
-        </div>
+        </span>
       </div>
-
-      <div
-        className={`mt-5 rounded-xl border-2 border-dashed p-6 text-center ${
-          isDragging ? "border-slate-500 bg-slate-100" : "border-slate-200 bg-slate-50"
-        }`}
+      <Dropzone
+        dragging={isDragging}
         onDragOver={(event) => {
           event.preventDefault();
           setIsDragging(true);
@@ -116,76 +120,76 @@ export default function FileUpload() {
         <input
           ref={inputRef}
           type="file"
-          className="hidden"
+          className="sr-only"
+          aria-label="Choose a file to upload"
           accept=".pdf,.docx,.txt,.png,.jpg,.jpeg"
+          disabled={uploadMutation.isPending}
           onChange={(event) => {
             const file = event.target.files?.[0];
             if (file) handleFile(file);
           }}
         />
-        <CloudUpload className="mx-auto text-slate-500" size={34} />
-        <p className="mt-3 text-sm font-medium text-slate-800">Drag a file here</p>
-        <p className="mt-1 text-sm text-slate-500">or choose one from your computer</p>
-        <button
-          type="button"
-          className="btn-secondary mt-4"
-          onClick={() => inputRef.current?.click()}
-          disabled={uploadMutation.isPending}
-        >
-          Browse files
-        </button>
-      </div>
-
+        <LineIllustration kind="upload" />
+        <p>
+          Drag a file here or{" "}
+          <button
+            type="button"
+            className="text-link"
+            onClick={() => inputRef.current?.click()}
+            disabled={uploadMutation.isPending}
+          >
+            browse
+          </button>
+        </p>
+        <p className="field-hint">
+          Allowed documents and images. Maximum {MAX_FILE_SIZE_MB} MB.
+        </p>
+      </Dropzone>
       {selectedFile && (
-        <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-slate-950">{selectedFile.name}</p>
-              <p className="mt-1 text-sm text-slate-500">{formatFileSize(selectedFile.size)}</p>
-            </div>
-            <button
-              type="button"
-              className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-              onClick={() => setSelectedFile(null)}
-              disabled={uploadMutation.isPending}
-              title="Remove selected file"
-            >
-              <X size={17} />
-            </button>
-          </div>
-
-          {selectedFileError ? (
-            <p className="mt-3 flex items-center gap-2 text-sm text-red-600">
-              <FileWarning size={16} />
-              {selectedFileError}
-            </p>
-          ) : (
-            <p className="mt-3 flex items-center gap-2 text-sm text-emerald-700">
-              <CheckCircle2 size={16} />
-              Ready for validation and malware scan.
-            </p>
-          )}
-        </div>
+        <UploadCard
+          file={selectedFile}
+          error={selectedFileError}
+          pending={uploadMutation.isPending}
+          failed={uploadMutation.isError}
+          progress={progress}
+          onRemove={() => setSelectedFile(null)}
+        />
       )}
-
       {uploadMutation.isPending && (
-        <div className="mt-4">
-          <div className="h-2 overflow-hidden rounded-full bg-slate-100">
-            <div className="h-full bg-slate-950" style={{ width: `${Math.max(progress, 12)}%` }} />
+        <ProgressBar value={progress} label={statusText} />
+      )}
+      {uploadMutation.isError && (
+        <FieldError>
+          {getApiError(uploadMutation.error, "Upload failed.")}
+        </FieldError>
+      )}
+      {uploadMutation.isError &&
+        /malware detected|infected/i.test(
+          getApiError(uploadMutation.error)
+        ) && (
+          <div className="mt-4">
+            <Chip tone="danger">Infected</Chip>
           </div>
-          <p className="mt-2 text-sm text-slate-500">{statusText}</p>
+        )}
+      {uploadMutation.isSuccess && !selectedFile && (
+        <div className="mt-4" role="status">
+          <Chip tone="success">Clean · Stored privately</Chip>
         </div>
       )}
-
-      <button
+      <Button
         type="button"
-        className="btn-primary mt-5 w-full"
+        className="mt-5"
         onClick={handleSubmit}
-        disabled={!selectedFile || Boolean(selectedFileError) || uploadMutation.isPending}
+        busy={uploadMutation.isPending}
+        disabled={!selectedFile || Boolean(selectedFileError)}
       >
         <CloudUpload size={17} />
-        {uploadMutation.isPending ? "Uploading..." : "Upload securely"}
-      </button>
+        {uploadMutation.isPending
+          ? "Uploading..."
+          : uploadMutation.isError
+          ? "Retry upload"
+          : "Upload securely"}
+      </Button>
     </section>
   );
 }

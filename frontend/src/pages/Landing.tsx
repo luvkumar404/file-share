@@ -1,6 +1,8 @@
-import { Link } from "react-router-dom";
-import { ArrowRight, Cloud, FileCheck2, LockKeyhole, ShieldCheck } from "lucide-react";
+﻿import { Link } from "react-router-dom";
+import { Cloud, FileCheck2, LockKeyhole, ShieldCheck } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+
+import { ChipStrip, DotGrid, SectionBlock } from "../components/landing/LandingVisuals";
 
 const securitySteps: [string, string, LucideIcon][] = [
   ["Validate file", "Allowed type and size confirmed", FileCheck2],
@@ -10,57 +12,58 @@ const securitySteps: [string, string, LucideIcon][] = [
 
 export default function Landing() {
   return (
-    <main>
-      <section className="border-b border-slate-200 bg-white">
-        <div className="page-shell grid min-h-[calc(100vh-4rem)] items-center gap-10 py-12 lg:grid-cols-[1fr_0.9fr]">
-          <div>
-            {/* <div className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-sm font-medium text-slate-700">
-              <ShieldCheck size={16} />
-              JWT protected uploads with malware scanning
-            </div> */}
-            <h1 className="mt-6 max-w-3xl text-4xl font-bold tracking-normal text-slate-950 sm:text-5xl lg:text-6xl">
-              Secure file sharing for private documents.
-            </h1>
-            <p className="mt-5 max-w-2xl text-lg leading-8 text-slate-600">
-              Upload files safely, scan them before storage, and share access with expiring links
-              and optional passwords.
-            </p>
-            <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-              <Link to="/register" className="btn-primary">
-                Create account
-                <ArrowRight size={17} />
-              </Link>
-              <Link to="/login" className="btn-secondary">
-                Login
-              </Link>
-            </div>
-          </div>
+    <main className="landing">
+      <section className="landing-shell hero" aria-labelledby="hero-title">
+        <p className="eyebrow hero-eyebrow"><span aria-hidden="true" /> Your files. Your peace of mind.</p>
+        <h1 id="hero-title">Secure file sharing for <span className="accent">private</span> documents.</h1>
+        <div className="hero-lines">
+          <p>Upload without worry.</p>
+          <p>Share without exposure.</p>
+          <p>Scan, store and expire links automatically.</p>
+        </div>
+        <p className="hero-description">Upload files safely, scan them before storage, and share access with expiring links and optional passwords.</p>
+        <div className="hero-actions">
+          <Link to="/register" className="landing-pill">Create account</Link>
+          <Link to="/login" className="landing-pill landing-pill-secondary">Login</Link>
+        </div>
+        <DotGrid />
+      </section>
 
-          <div className="surface overflow-hidden">
-            <div className="border-b border-slate-200 bg-slate-950 p-5 text-white">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm text-slate-300">Secure upload</p>
-                  <h2 className="mt-1 text-xl font-semibold">project-details.pdf</h2>
-                </div>
-                <LockKeyhole size={24} />
+      <ChipStrip />
+
+      <section className="landing-shell features" aria-labelledby="features-title">
+        <div className="features-intro">
+          <p>One platform, two sides.</p>
+          <h2 id="features-title">Upload with confidence.<br />Share with control.</h2>
+        </div>
+
+        <SectionBlock kind="upload" eyebrow="Upload" title="Secure Upload"
+          description="Drop in your documents and we validate type and size, scan for malware, and store them privately before anything is shared."
+          chips={["Type validation", "Malware scan", "Private storage"]}
+          href="#secure-upload-card" />
+
+        <div className="secure-upload-card" id="secure-upload-card" role="region" aria-labelledby="upload-file-title" tabIndex={-1}>
+          <div className="upload-card-header">
+            <div>
+              <p>Secure upload</p>
+              <h3 id="upload-file-title">project-details.pdf</h3>
+            </div>
+            <LockKeyhole size={24} strokeWidth={1.5} aria-hidden="true" />
+          </div>
+          <div className="upload-steps">
+            {securitySteps.map(([title, text, Icon]) => (
+              <div key={title} className="upload-step">
+                <div className="upload-step-icon"><Icon size={23} strokeWidth={1.5} aria-hidden="true" /></div>
+                <div><p className="upload-step-title">{title}</p><p className="upload-step-description">{text}</p></div>
               </div>
-            </div>
-            <div className="space-y-4 p-5">
-              {securitySteps.map(([title, text, Icon]) => (
-                <div key={title} className="flex items-center gap-4 rounded-xl border border-slate-200 p-4">
-                  <div className="grid h-11 w-11 place-items-center rounded-lg bg-slate-100 text-slate-700">
-                    <Icon size={21} />
-                  </div>
-                  <div>
-                    <p className="font-semibold text-slate-950">{title}</p>
-                    <p className="mt-1 text-sm text-slate-500">{text}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
+            ))}
           </div>
         </div>
+
+        <SectionBlock kind="share" eyebrow="Share" title="Secure Share"
+          description="Create links that expire on their own, protect them with an optional password, and stay in control of who opens your files."
+          chips={["Expiring links", "Optional password", "Access control"]}
+          href="/register" />
       </section>
     </main>
   );

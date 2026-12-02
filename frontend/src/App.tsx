@@ -1,11 +1,10 @@
-import Navbar from "./components/layout/Navbar";
+import AppShell from "./components/layout/AppShell";
 import AppRoutes from "./routes/AppRoutes";
 
 export default function App() {
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <Navbar />
+    <AppShell>
       <AppRoutes />
-    </div>
+    </AppShell>
   );
 }

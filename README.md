@@ -133,6 +133,8 @@ Application rate limits apply per client address: registration allows 5 requests
 
 - **API exits with invalid environment variables:** check `backend/.env` against the configuration table and start the API from `backend/`. Cloudinary settings are required at startup.
 - **Upload returns 503:** verify `CLAMSCAN_PATH`, signature availability, and scanner execution permissions. In Compose, inspect `docker compose logs signatures backend`.
+  For a local Windows installation in `backend/.local/clamav`, set `CLAMSCAN_PATH` in `backend/.env` to the absolute `clamscan.exe` path and restart the API. Keep the signature database current by running `freshclam.exe --config-file=freshclam.conf` from that installation directory. In `freshclam.conf`, use a Windows path such as `DatabaseDirectory "C:\path\to\file-share\backend\.local\clamav\database"`; forward-slash database paths are rejected by the Windows scanner. The installation and signatures are ignored by Git.
+  A cold Windows scan can take about a minute to load its signatures. If it reaches the default 60-second limit, set `SCAN_TIMEOUT_MS="90000"` locally and restart the API; keep scanning enforced rather than accepting unscanned files.
 - **Upload returns 413:** check for an empty file or a file exceeding the size limit. Also check the Nginx body limit in production.
 - **Browser requests fail because of CORS:** set `FRONTEND_URL` to the exact frontend origin, including its port, and restart the backend.
 - **API returns 429:** wait for the `Retry-After` interval. Direct local requests share one rate-limit identity; production requires the trusted proxy configuration described above.

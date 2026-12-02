@@ -1,7 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Toaster } from "react-hot-toast";
+import Toast from "./components/common/Toast";
 import { BrowserRouter } from "react-router-dom";
 
 import App from "./App";
@@ -26,10 +26,10 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
         <QueryClientProvider client={queryClient}>
           <AuthProvider>
             <App />
-            <Toaster position="top-right" toastOptions={{ duration: 3500 }} />
+            <Toast />
           </AuthProvider>
         </QueryClientProvider>
       </BrowserRouter>
     </ErrorBoundary>
-  </React.StrictMode>,
+  </React.StrictMode>
 );

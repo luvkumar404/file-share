@@ -1,10 +1,15 @@
 export default function LoadingSkeleton({ rows = 5 }: { rows?: number }) {
   return (
-    <div className="space-y-3">
+    <div
+      className="skeleton-list space-y-3"
+      role="status"
+      aria-label="Loading files"
+      aria-busy="true"
+    >
       {Array.from({ length: rows }).map((_, index) => (
         <div
           key={index}
-          className="h-16 animate-pulse rounded-xl border border-slate-200 bg-white"
+          className="skeleton-row h-16 rounded-xl border border-slate-200 bg-white"
         >
           <div className="flex h-full items-center gap-4 px-4">
             <div className="h-10 w-10 rounded-lg bg-slate-100" />

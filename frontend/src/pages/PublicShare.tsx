@@ -1,5 +1,14 @@
-import { useState } from "react";
-import { Download, KeyRound, Link2, ShieldAlert } from "lucide-react";
+﻿import { useState } from "react";
+import { Download, FileText, ShieldAlert } from "lucide-react";
+import {
+  Button,
+  Chip,
+  FieldError,
+  PageHeader,
+  PasswordInput,
+  Pill,
+} from "../components/common/UI";
+import { LineIllustration } from "../components/landing/LandingVisuals";
 import toast from "react-hot-toast";
 import { useParams } from "react-router-dom";
 
@@ -24,76 +33,90 @@ export default function PublicShare() {
           setDownload(data);
           toast.success("Secure download link is ready.");
         },
-        onError: (error) => toast.error(getApiError(error, "This share link is invalid or expired.")),
-      },
+        onError: (error) =>
+          toast.error(
+            getApiError(error, "This share link is invalid or expired.")
+          ),
+      }
     );
   }
 
+  const errorMessage = mutation.isError
+    ? getApiError(mutation.error, "This share link is invalid or expired.")
+    : "";
+  const expired =
+    /expired/i.test(errorMessage) && !/invalid|revoked/i.test(errorMessage);
+  const unavailable =
+    !expired &&
+    /revoked|not found|unavailable|invalid.*link|invalid or expired/i.test(
+      errorMessage
+    );
+
   return (
-    <main className="page-shell flex min-h-[calc(100vh-4rem)] items-center justify-center py-10">
-      <section className="surface w-full max-w-lg overflow-hidden">
-        <div className="border-b border-slate-200 bg-slate-950 p-6 text-white">
-          <div className="flex items-center gap-3">
-            <div className="grid h-12 w-12 place-items-center rounded-xl bg-white/10">
-              <Link2 size={24} />
-            </div>
-            <div>
-              <h1 className="text-2xl font-bold">Shared file</h1>
-              <p className="mt-1 text-sm text-slate-300">Validate this secure link to download.</p>
-            </div>
+    <main className="public-page page-shell">
+      <section className="public-card surface">
+        {expired || unavailable ? (
+          <LineIllustration kind="share" />
+        ) : (
+          <div className="public-file-icon">
+            <FileText size={32} aria-hidden="true" />
           </div>
+        )}
+        <PageHeader
+          eyebrow="Secure download"
+          title={expired ? "This link has" : unavailable ? "File" : "Shared"}
+          accent={expired ? "expired" : unavailable ? "unavailable" : "file"}
+          description="Validate this secure link to download."
+        />
+        <div className="notice">
+          <ShieldAlert size={18} aria-hidden="true" />
+          <p>
+            Expired or revoked links cannot be downloaded. Enter a password if
+            the sender has protected this link.
+          </p>
         </div>
-
-        <div className="space-y-5 p-6">
-          <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-            <div className="flex gap-2">
-              <ShieldAlert className="mt-0.5 shrink-0" size={17} />
-              Expired or revoked links are rejected by the backend before a download URL is issued.
-            </div>
-          </div>
-
-          <div>
-            <label className="field-label" htmlFor="password">
-              Password
-            </label>
-            <div className="relative mt-2">
-              <KeyRound className="pointer-events-none absolute left-3 top-3 text-slate-400" size={17} />
-              <input
-                id="password"
-                type="password"
-                className="input-field pl-10"
-                placeholder="Enter password if required"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-              />
-            </div>
-          </div>
-
-          <button
+        <div className="form-stack">
+          <PasswordInput
+            id="password"
+            label="Password"
+            placeholder="Enter password if required"
+            error={/password/i.test(errorMessage) ? errorMessage : undefined}
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+          <Button
             type="button"
-            className="btn-primary w-full"
+            className="w-full btn-filled"
             onClick={handleGetDownloadLink}
-            disabled={mutation.isPending}
+            busy={mutation.isPending}
           >
             <Download size={17} />
             {mutation.isPending ? "Checking link..." : "Get download link"}
-          </button>
-
-          {download && (
-            <div className="rounded-xl border border-slate-200 p-4">
-              <p className="text-sm font-semibold text-slate-950">{download.file_name}</p>
-              <a
-                href={download.download_url}
-                className="btn-secondary mt-3 w-full"
-                target="_blank"
-                rel="noreferrer"
-              >
-                <Download size={17} />
-                Download file
-              </a>
-            </div>
-          )}
+          </Button>
         </div>
+        <FieldError>
+          {/password/i.test(errorMessage) ? "" : errorMessage}
+        </FieldError>
+        {(expired || unavailable) && (
+          <Pill to="/" className="mt-5">
+            Back to home
+          </Pill>
+        )}
+        {download && (
+          <div className="download-ready">
+            <Chip tone="success">Ready to download</Chip>
+            <h2>{download.file_name}</h2>
+            <a
+              href={download.download_url}
+              className="btn-primary btn-filled w-full"
+              target="_blank"
+              rel="noreferrer"
+            >
+              <Download size={17} />
+              Download file
+            </a>
+          </div>
+        )}
       </section>
     </main>
   );

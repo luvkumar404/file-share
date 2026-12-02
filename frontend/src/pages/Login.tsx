@@ -1,6 +1,12 @@
-import { useMutation } from "@tanstack/react-query";
+﻿import { useMutation } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { LockKeyhole, Mail } from "lucide-react";
+import Brand from "../components/layout/Brand";
+import {
+  Button,
+  Input,
+  PageHeader,
+  PasswordInput,
+} from "../components/common/UI";
 import { useForm } from "react-hook-form";
 import toast from "react-hot-toast";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -39,49 +45,41 @@ export default function Login() {
   });
 
   return (
-    <main className="page-shell flex min-h-[calc(100vh-4rem)] items-center justify-center py-10">
-      <section className="surface w-full max-w-md p-6">
-        <h1 className="text-2xl font-bold text-slate-950">Welcome back</h1>
-        <p className="mt-2 text-sm text-slate-500">Log in to manage your secure files.</p>
-
-        <form className="mt-6 space-y-4" onSubmit={handleSubmit((values) => mutation.mutate(values))}>
-          <div>
-            <label className="field-label" htmlFor="email">
-              Email
-            </label>
-            <div className="relative mt-2">
-              <Mail className="pointer-events-none absolute left-3 top-3 text-slate-400" size={17} />
-              <input id="email" type="email" className="input-field pl-10" {...register("email")} />
-            </div>
-            {errors.email && <p className="mt-1 text-sm text-red-600">{errors.email.message}</p>}
-          </div>
-
-          <div>
-            <label className="field-label" htmlFor="password">
-              Password
-            </label>
-            <div className="relative mt-2">
-              <LockKeyhole className="pointer-events-none absolute left-3 top-3 text-slate-400" size={17} />
-              <input
-                id="password"
-                type="password"
-                className="input-field pl-10"
-                {...register("password")}
-              />
-            </div>
-            {errors.password && (
-              <p className="mt-1 text-sm text-red-600">{errors.password.message}</p>
-            )}
-          </div>
-
-          <button type="submit" className="btn-primary w-full" disabled={mutation.isPending}>
+    <main className="auth-page page-shell">
+      <section className="auth-panel">
+        <Brand />
+        <PageHeader
+          eyebrow="Welcome back"
+          title="Log in to"
+          accent="SecureShare"
+          description="Log in to manage your secure files."
+        />
+        <form
+          className="form-stack"
+          onSubmit={handleSubmit((values) => mutation.mutate(values))}
+        >
+          <Input
+            id="email"
+            label="Email"
+            type="email"
+            autoComplete="email"
+            error={errors.email?.message}
+            {...register("email")}
+          />
+          <PasswordInput
+            id="password"
+            label="Password"
+            autoComplete="current-password"
+            error={errors.password?.message}
+            {...register("password")}
+          />
+          <Button type="submit" busy={mutation.isPending} className="w-full">
             {mutation.isPending ? "Logging in..." : "Login"}
-          </button>
+          </Button>
         </form>
-
-        <p className="mt-5 text-center text-sm text-slate-500">
+        <p className="auth-switch">
           New here?{" "}
-          <Link to="/register" className="font-semibold text-slate-950 hover:underline">
+          <Link to="/register" className="text-link">
             Create account
           </Link>
         </p>
