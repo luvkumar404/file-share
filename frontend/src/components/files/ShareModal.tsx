@@ -1,215 +1,170 @@
-﻿import { useEffect, useMemo, useRef, useState } from "react";
+import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Check, Copy, Link2, ShieldOff } from "lucide-react";
-import { Button, Chip, Input, Modal, PasswordInput } from "../common/UI";
+import { Check, Copy, ExternalLink, Link2, ShieldOff } from "lucide-react";
+import { Button, Chip, FieldError, Input, Modal, PasswordInput } from "../common/UI";
 import { useForm } from "react-hook-form";
-import toast from "react-hot-toast";
+import { Link } from "react-router-dom";
 import { z } from "zod";
-
 import { getApiError } from "../../api/axios";
 import { useCreateShareLink, useRevokeShareLink } from "../../hooks/useShare";
-import type { Share, StoredFile } from "../../types";
+import { formatDate } from "../../utils/formatDate";
+import type { StoredFile } from "../../types";
+
+const presets = { "1 hour": 1, "1 day": 24, "7 days": 168 };
+type Preset = keyof typeof presets | "Custom";
+
+function localExpiry(preset: keyof typeof presets) {
+  const date = new Date(Date.now() + presets[preset] * 3600000);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
 
 const shareSchema = z.object({
-  expiresAt: z.string().min(1, "Choose an expiry date and time."),
-  password: z
-    .union([
-      z.literal(""),
-      z.string().min(8, "Use at least 8 characters.").max(128),
-    ])
-    .optional(),
+  expiresAt: z
+    .string()
+    .refine((value) => Date.parse(value) > Date.now(), "Choose a future date and time."),
+  password: z.union([z.literal(""), z.string().min(8, "Use at least 8 characters.").max(128)]),
 });
 
 type ShareFormValues = z.infer<typeof shareSchema>;
 
-export default function ShareModal({
-  file,
-  onClose,
-}: {
-  file: StoredFile;
-  onClose: () => void;
-}) {
-  const [createdShare, setCreatedShare] = useState<Share | null>(null);
+export default function ShareModal({ file, onClose }: { file: StoredFile; onClose: () => void }) {
+  const [preset, setPreset] = useState<Preset>("1 day");
   const [copied, setCopied] = useState(false);
-  const copyTimeout = useRef<ReturnType<typeof setTimeout>>();
-  useEffect(() => () => clearTimeout(copyTimeout.current), []);
-
-  const defaultExpiry = useMemo(() => {
-    const date = new Date(Date.now() + 24 * 60 * 60 * 1000);
-    return new Date(date.getTime() - date.getTimezoneOffset() * 60000)
-      .toISOString()
-      .slice(0, 16);
-  }, []);
-
+  const [copyError, setCopyError] = useState(false);
   const {
     formState: { errors },
     handleSubmit,
     setValue,
-    watch,
+    setFocus,
     register,
   } = useForm<ShareFormValues>({
     resolver: zodResolver(shareSchema),
-    defaultValues: { expiresAt: defaultExpiry, password: "" },
+    defaultValues: { expiresAt: localExpiry("1 day"), password: "" },
   });
+  const create = useCreateShareLink();
+  const revoke = useRevokeShareLink();
+  const share = revoke.data ?? create.data;
+  const path = share ? `/share/${share.token}` : "";
+  const url = window.location.origin + path;
 
-  const shareUrl = createdShare
-    ? `${window.location.origin}/share/${createdShare.token}`
-    : "";
-
-  const createMutation = useCreateShareLink();
-  const revokeMutation = useRevokeShareLink();
-  const expiryHours =
-    (new Date(watch("expiresAt")).getTime() - Date.now()) / 3600000;
-
-  function handleCreateShare(values: ShareFormValues) {
-    createMutation.mutate(
-      {
-        fileId: file.id,
-        data: {
-          expires_at: new Date(values.expiresAt).toISOString(),
-          password: values.password || null,
-        },
-      },
-      {
-        onSuccess: (share) => {
-          setCreatedShare(share);
-          toast.success("Share link created.");
-        },
-        onError: (error) =>
-          toast.error(getApiError(error, "Could not create share link.")),
-      }
-    );
-  }
-
-  function handleRevokeShare() {
-    if (!createdShare) return;
-    revokeMutation.mutate(createdShare.id, {
-      onSuccess: (share) => {
-        setCreatedShare(share);
-        toast.success("Share link revoked.");
-      },
-      onError: (error) =>
-        toast.error(getApiError(error, "Could not revoke share link.")),
+  function submit({ expiresAt, password }: ShareFormValues) {
+    create.mutate({
+      fileId: file.id,
+      data: { expires_at: new Date(expiresAt).toISOString(), password: password || null },
     });
   }
 
   async function copyLink() {
     try {
-      await navigator.clipboard.writeText(shareUrl);
-      toast.success("Share link copied.");
+      await navigator.clipboard.writeText(url);
       setCopied(true);
-      clearTimeout(copyTimeout.current);
-      copyTimeout.current = setTimeout(() => setCopied(false), 2000);
+      setCopyError(false);
     } catch {
-      toast.error("Could not copy. Select and copy the link manually.");
+      setCopyError(true);
     }
   }
 
   return (
     <Modal
-      title="Share file"
+      eyebrow="Share settings"
+      title={share?.is_revoked ? "link revoked." : share ? "link ready." : "share file."}
       description={file.original_filename}
+      busy={create.isPending || revoke.isPending}
       onClose={onClose}
     >
-      <form className="form-stack" onSubmit={handleSubmit(handleCreateShare)}>
-        <fieldset className="expiry-presets">
-          <legend className="field-label">Quick expiry</legend>
-          <div className="segmented-control">
-            {[
-              ["1 hour", 1],
-              ["1 day", 24],
-              ["7 days", 168],
-            ].map(([label, hours]) => (
+      {!share ? (
+        <form className="form-stack" onSubmit={handleSubmit(submit)}>
+          <fieldset className="expiry-presets">
+            <legend className="field-label">Link expires in</legend>
+            <div className="segmented-control">
+              {(Object.keys(presets) as (keyof typeof presets)[]).map((label) => (
+                <button
+                  type="button"
+                  key={label}
+                  aria-pressed={preset === label}
+                  onClick={() => {
+                    setPreset(label);
+                    setValue("expiresAt", localExpiry(label), { shouldValidate: true });
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
               <button
                 type="button"
-                key={label}
-                aria-pressed={Math.abs(expiryHours - Number(hours)) < 1 / 60}
+                aria-pressed={preset === "Custom"}
                 onClick={() => {
-                  const date = new Date(Date.now() + Number(hours) * 3600000);
-                  setValue(
-                    "expiresAt",
-                    new Date(date.getTime() - date.getTimezoneOffset() * 60000)
-                      .toISOString()
-                      .slice(0, 16),
-                    { shouldValidate: true }
-                  );
+                  setPreset("Custom");
+                  setFocus("expiresAt");
                 }}
               >
-                {label}
+                Custom
               </button>
-            ))}
-            <button
-              type="button"
-              onClick={() => document.getElementById("expiresAt")?.focus()}
-            >
-              Custom
-            </button>
-          </div>
-        </fieldset>
-        <Input
-          label="Expiry time"
-          id="expiresAt"
-          type="datetime-local"
-          error={errors.expiresAt?.message}
-          {...register("expiresAt")}
-        />
-        <PasswordInput
-          label="Optional password"
-          id="share-password"
-          placeholder="Leave empty for no password"
-          hint="Optional. If set, use at least 8 characters."
-          error={errors.password?.message}
-          {...register("password")}
-        />
-        <div className="modal-actions">
-          <Button type="submit" busy={createMutation.isPending}>
-            <Link2 size={17} />
-            {createMutation.isPending ? "Creating..." : "Create share link"}
+            </div>
+          </fieldset>
+          <Input
+            label="Expiry date and time"
+            id="expiresAt"
+            type="datetime-local"
+            error={errors.expiresAt?.message}
+            {...register("expiresAt", { onChange: () => setPreset("Custom") })}
+          />
+          <PasswordInput
+            label="Password (optional)"
+            id="share-password"
+            maxLength={128}
+            autoComplete="new-password"
+            placeholder="Optional password"
+            hint="If set, use at least 8 characters."
+            error={errors.password?.message}
+            {...register("password")}
+          />
+          {create.isError && (
+            <FieldError>{getApiError(create.error, "Could not create share link.")}</FieldError>
+          )}
+          <Button type="submit" busy={create.isPending}>
+            <Link2 size={18} /> {create.isPending ? "Creating…" : "Create share link"}
           </Button>
+        </form>
+      ) : share.is_revoked ? (
+        <div className="form-stack" role="status">
+          <p>This link can no longer be used to request downloads.</p>
+          <Button onClick={onClose}>Done</Button>
         </div>
-      </form>
-      {createdShare && (
-        <div className="generated-link">
-          <label className="field-label" htmlFor="shareUrl">
-            Share link
-          </label>
-          <div className="copy-row">
-            <input
-              id="shareUrl"
-              className="input-field"
-              value={shareUrl}
-              readOnly
-            />
-            <Button type="button" variant="secondary" onClick={copyLink}>
-              {copied ? <Check size={17} /> : <Copy size={17} />}
-              {copied ? "Copied" : "Copy"}
-            </Button>
+      ) : (
+        <div className="form-stack">
+          <div className="share-status" role="status">
+            <Chip tone="success">Active</Chip>
+            <Chip>{create.variables?.data.password ? "Password protected" : "No password"}</Chip>
           </div>
-          <div className="feature-chips">
-            <Chip tone={createdShare.is_revoked ? "danger" : "success"}>
-              {createdShare.is_revoked ? "Revoked" : "Active"}
-            </Chip>
-            {createdShare.expires_at && (
-              <Chip>
-                Expires {new Date(createdShare.expires_at).toLocaleString()}
-              </Chip>
-            )}
-            <Chip>
-              {createMutation.variables?.data.password
-                ? "Password protected"
-                : "No password"}
-            </Chip>
+          <div>
+            <label className="field-label" htmlFor="shareUrl">
+              Share link
+            </label>
+            <div className="copy-row">
+              <input
+                id="shareUrl"
+                className="input-field"
+                value={url}
+                readOnly
+                onFocus={(event) => event.target.select()}
+              />
+              <Button onClick={copyLink}>
+                {copied ? <Check size={17} /> : <Copy size={17} />} {copied ? "Copied" : "Copy"}
+              </Button>
+            </div>
+            {copyError && <FieldError>Select and copy the link manually.</FieldError>}
+            <p className="field-hint">Expires {formatDate(share.expires_at)}</p>
           </div>
-          <Button
-            type="button"
-            variant="danger"
-            className="mt-5"
-            onClick={handleRevokeShare}
-            disabled={createdShare.is_revoked}
-            busy={revokeMutation.isPending}
-          >
-            <ShieldOff size={16} />
-            {createdShare.is_revoked ? "Link revoked" : "Revoke this link"}
+          <Link className="btn-secondary" to={path} target="_blank" rel="noreferrer">
+            <ExternalLink size={18} /> Open download page
+          </Link>
+          <p className="field-hint">You can revoke this link here until you close this dialog.</p>
+          {revoke.isError && (
+            <FieldError>{getApiError(revoke.error, "Could not revoke share link.")}</FieldError>
+          )}
+          <Button variant="danger" onClick={() => revoke.mutate(share.id)} busy={revoke.isPending}>
+            <ShieldOff size={18} /> Revoke this link
           </Button>
         </div>
       )}

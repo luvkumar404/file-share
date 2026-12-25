@@ -1,12 +1,7 @@
-﻿import { useMutation } from "@tanstack/react-query";
+import { useMutation } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
-import Brand from "../components/layout/Brand";
-import {
-  Button,
-  Input,
-  PageHeader,
-  PasswordInput,
-} from "../components/common/UI";
+import { FolderArt } from "../components/landing/LandingVisuals";
+import { Button, FieldError, Input, PageHeader, PasswordInput } from "../components/common/UI";
 import { useForm } from "react-hook-form";
 import toast from "react-hot-toast";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -17,7 +12,7 @@ import { loginUser } from "../api/authApi";
 import { useAuth } from "../hooks/useAuth";
 
 const loginSchema = z.object({
-  email: z.string().email("Enter a valid email."),
+  email: z.string().trim().email("Enter a valid email.").max(255),
   password: z.string().min(1, "Password is required."),
 });
 type LoginFormValues = z.infer<typeof loginSchema>;
@@ -38,30 +33,31 @@ export default function Login() {
     mutationFn: loginUser,
     onSuccess: (data) => {
       saveLogin(data.access_token);
-      toast.success("Logged in successfully.");
+      toast.dismiss("registration");
       navigate(returnTo, { replace: true });
     },
-    onError: (error) => toast.error(getApiError(error, "Login failed.")),
   });
 
   return (
     <main className="auth-page page-shell">
-      <section className="auth-panel">
-        <Brand />
+      <FolderArt />
+      <section className="auth-panel surface">
         <PageHeader
           eyebrow="Welcome back"
-          title="Log in to"
-          accent="SecureShare"
-          description="Log in to manage your secure files."
+          title="log in."
+          description="Access your files and create share links."
         />
         <form
+          noValidate
           className="form-stack"
           onSubmit={handleSubmit((values) => mutation.mutate(values))}
         >
           <Input
             id="email"
-            label="Email"
+            label="Email address"
+            placeholder="you@example.com"
             type="email"
+            maxLength={255}
             autoComplete="email"
             error={errors.email?.message}
             {...register("email")}
@@ -69,12 +65,16 @@ export default function Login() {
           <PasswordInput
             id="password"
             label="Password"
+            maxLength={128}
             autoComplete="current-password"
             error={errors.password?.message}
             {...register("password")}
           />
+          {mutation.isError && (
+            <FieldError>{getApiError(mutation.error, "Login failed.")}</FieldError>
+          )}
           <Button type="submit" busy={mutation.isPending} className="w-full">
-            {mutation.isPending ? "Logging in..." : "Login"}
+            {mutation.isPending ? "Logging in…" : "Log in"}
           </Button>
         </form>
         <p className="auth-switch">

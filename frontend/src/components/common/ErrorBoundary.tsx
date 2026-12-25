@@ -1,10 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from "react";
 import { PageHeader } from "./UI";
 
-export default class ErrorBoundary extends Component<
-  { children: ReactNode },
-  { failed: boolean }
-> {
+export default class ErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
 
   static getDerivedStateFromError() {
@@ -19,16 +16,9 @@ export default class ErrorBoundary extends Component<
     if (this.state.failed) {
       return (
         <main className="page-shell py-10" role="alert">
-          <PageHeader
-            eyebrow="Something went wrong"
-            title="A little"
-            accent="interruption"
-          />
+          <PageHeader eyebrow="Something went wrong" title="couldn’t load the page." />
           <p className="my-4">Reload the page to try again.</p>
-          <button
-            className="btn-primary"
-            onClick={() => window.location.reload()}
-          >
+          <button className="btn-primary" onClick={() => window.location.reload()}>
             Reload page
           </button>
         </main>

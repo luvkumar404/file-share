@@ -1,41 +1,20 @@
-import {
-  cloneElement,
-  forwardRef,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from "react";
-import type {
-  ButtonHTMLAttributes,
-  HTMLAttributes,
-  InputHTMLAttributes,
-  ReactNode,
-  ReactElement,
-} from "react";
+import { forwardRef, useEffect, useId, useRef, useState } from "react";
+import type { ButtonHTMLAttributes, HTMLAttributes, InputHTMLAttributes, ReactNode } from "react";
 import { AlertCircle, Check, Eye, EyeOff, Loader2, X } from "lucide-react";
-import { Link } from "react-router-dom";
 
 export function PageHeader({
   eyebrow,
   title,
-  accent,
-  suffix,
   description,
 }: {
   eyebrow: string;
   title: string;
-  accent: string;
-  suffix?: string;
   description?: string;
 }) {
   return (
     <div className="page-heading">
       <p className="eyebrow">{eyebrow}</p>
-      <h1>
-        {title} <span className="accent">{accent}</span>
-        {suffix}
-      </h1>
+      <h1>{title}</h1>
       {description && <p className="page-description">{description}</p>}
     </div>
   );
@@ -65,60 +44,21 @@ export function Button({
   );
 }
 
-export function Pill({
-  to,
-  children,
-  className = "",
-}: {
-  to: string;
-  children: ReactNode;
-  className?: string;
-}) {
-  return (
-    <Link to={to} className={`btn-primary ${className}`}>
-      {children}
-    </Link>
-  );
-}
-
 export function Chip({
   children,
   tone = "neutral",
 }: {
   children: ReactNode;
-  tone?: "neutral" | "success" | "danger" | "warning";
+  tone?: "neutral" | "success";
 }) {
   return <span className={`chip chip-${tone}`}>{children}</span>;
 }
 
-export function Tooltip({
-  label,
-  children,
-}: {
-  label: string;
-  children: ReactElement;
-}) {
-  const id = useId();
-  return (
-    <span className="tooltip">
-      {cloneElement(children, { "aria-describedby": id })}
-      <span id={id} role="tooltip" className="tooltip-content">
-        {label}
-      </span>
-    </span>
-  );
-}
-
-export function StatusBadge({
-  status,
-}: {
-  status: "pending" | "progress" | "done" | "failed";
-}) {
+export function StatusBadge({ status }: { status: "pending" | "progress" | "done" }) {
   const labels = {
     pending: "Pending",
     progress: "In progress",
     done: "Done",
-    failed: "Failed",
   };
   return (
     <span
@@ -131,22 +71,12 @@ export function StatusBadge({
         <Loader2 className="spinner" size={18} />
       ) : status === "done" ? (
         <Check size={18} />
-      ) : status === "failed" ? (
-        <X size={18} />
-      ) : (
-        <span className="pending-dot" />
-      )}
+      ) : null}
     </span>
   );
 }
 
-export function FieldError({
-  id,
-  children,
-}: {
-  id?: string;
-  children?: ReactNode;
-}) {
+export function FieldError({ id, children }: { id?: string; children?: ReactNode }) {
   return children ? (
     <p id={id} className="field-error" role="alert">
       <AlertCircle size={15} aria-hidden="true" />
@@ -192,96 +122,68 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
   );
 });
 
-export const PasswordInput = forwardRef<
-  HTMLInputElement,
-  InputProps & { strength?: boolean }
->(function PasswordInput(
-  { label, error, hint, strength, id, onChange, ...props },
-  ref
-) {
-  const generatedId = useId();
-  const fieldId = id || generatedId;
-  const [visible, setVisible] = useState(false);
-  const [length, setLength] = useState(0);
-  return (
-    <div className="form-field">
-      <label className="field-label" htmlFor={fieldId}>
-        {label}
-      </label>
-      <div className="password-control">
-        <input
-          {...props}
-          id={fieldId}
-          ref={ref}
-          type={visible ? "text" : "password"}
-          className="input-field"
-          aria-invalid={Boolean(error)}
-          aria-describedby={
-            error || hint || strength ? `${fieldId}-hint` : undefined
-          }
-          onChange={(event) => {
-            setLength(event.target.value.length);
-            onChange?.(event);
-          }}
-        />
-        <button
-          type="button"
-          className="password-toggle"
-          aria-label={visible ? "Hide password" : "Show password"}
-          aria-pressed={visible}
-          aria-controls={fieldId}
-          onClick={() => setVisible(!visible)}
-        >
-          {visible ? <EyeOff size={19} /> : <Eye size={19} />}
-        </button>
+export const PasswordInput = forwardRef<HTMLInputElement, InputProps & { strength?: boolean }>(
+  function PasswordInput({ label, error, hint, strength, id, onChange, ...props }, ref) {
+    const generatedId = useId();
+    const fieldId = id || generatedId;
+    const [visible, setVisible] = useState(false);
+    const [length, setLength] = useState(0);
+    return (
+      <div className="form-field">
+        <label className="field-label" htmlFor={fieldId}>
+          {label}
+        </label>
+        <div className="password-control">
+          <input
+            {...props}
+            id={fieldId}
+            ref={ref}
+            type={visible ? "text" : "password"}
+            className="input-field"
+            aria-invalid={Boolean(error)}
+            aria-describedby={error || hint || strength ? `${fieldId}-hint` : undefined}
+            onChange={(event) => {
+              setLength(event.target.value.length);
+              onChange?.(event);
+            }}
+          />
+          <button
+            type="button"
+            className="password-toggle"
+            aria-label={visible ? "Hide password" : "Show password"}
+            aria-pressed={visible}
+            aria-controls={fieldId}
+            onClick={() => setVisible(!visible)}
+          >
+            {visible ? <EyeOff size={19} /> : <Eye size={19} />}
+          </button>
+        </div>
+        {error ? (
+          <FieldError id={`${fieldId}-hint`}>{error}</FieldError>
+        ) : (
+          (strength || hint) && (
+            <p className="field-hint" id={`${fieldId}-hint`}>
+              {strength
+                ? length < 8
+                  ? "Use at least 8 characters."
+                  : length < 12
+                    ? "Minimum length met. Add more characters for strength."
+                    : "Good length. Use a unique password for this account."
+                : hint}
+            </p>
+          )
+        )}
       </div>
-      {error ? (
-        <FieldError id={`${fieldId}-hint`}>{error}</FieldError>
-      ) : (
-        <p className="field-hint" id={`${fieldId}-hint`}>
-          {strength
-            ? length === 0
-              ? "Use at least 8 characters. Longer passwords are stronger."
-              : length < 8
-              ? "Keep going — use at least 8 characters."
-              : length < 12
-              ? "Minimum length met. Add more characters for strength."
-              : "Good length. Use a unique password for this account."
-            : hint}
-        </p>
-      )}
-    </div>
-  );
-});
+    );
+  }
+);
 
-export function StatCard({
-  label,
-  value,
-  hint,
-}: {
-  label: string;
-  value: ReactNode;
-  hint?: string;
-}) {
-  return (
-    <div className="stat-card">
-      <p>{label}</p>
-      <strong>{value}</strong>
-      {hint && <span>{hint}</span>}
-    </div>
-  );
-}
-
-export function ProgressBar({
-  value,
-  label,
-}: {
-  value: number;
-  label: string;
-}) {
+export function ProgressBar({ value, label }: { value: number; label: string }) {
   return (
     <div className="progress-block">
-      <progress max={100} value={value} aria-label={label} />
+      <div className="transfer-meter" role="progressbar" aria-valuenow={value} aria-label={label}>
+        <span style={{ width: `${value}%` }} />
+      </div>
       <div className="progress-caption">
         <span>{label}</span>
         <span>{value}%</span>
@@ -303,15 +205,19 @@ export function Dropzone({
 }
 
 export function Modal({
+  eyebrow,
   title,
   description,
   children,
   onClose,
+  busy = false,
 }: {
+  eyebrow: string;
   title: string;
   description?: string;
   children: ReactNode;
   onClose: () => void;
+  busy?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
@@ -320,15 +226,12 @@ export function Modal({
     const dialog = ref.current!;
     const previousOverflow = document.body.style.overflow;
     const previousFocus = document.activeElement as HTMLElement | null;
-    const returnFocus =
-      previousFocus?.closest("details")?.querySelector("summary") ||
-      previousFocus;
     dialog.showModal();
     document.body.style.overflow = "hidden";
     return () => {
       dialog.close();
       document.body.style.overflow = previousOverflow;
-      returnFocus?.focus();
+      previousFocus?.focus();
     };
   }, []);
   return (
@@ -356,12 +259,12 @@ export function Modal({
       }}
       onCancel={(event) => {
         event.preventDefault();
-        onClose();
+        if (!busy) onClose();
       }}
     >
       <div className="modal-heading">
         <div>
-          <p className="eyebrow">Share with control</p>
+          <p className="eyebrow">{eyebrow}</p>
           <h2 id={titleId}>{title}</h2>
           {description && <p id={descriptionId}>{description}</p>}
         </div>
@@ -369,6 +272,7 @@ export function Modal({
           variant="secondary"
           type="button"
           className="icon-button"
+          disabled={busy}
           aria-label="Close dialog"
           onClick={onClose}
         >

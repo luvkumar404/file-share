@@ -1,8 +1,17 @@
-import type { ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, type ReactNode } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { LockKeyhole } from "lucide-react";
 import Navbar from "./Navbar";
+import { useAuth } from "../../hooks/useAuth";
 
 export default function AppShell({ children }: { children: ReactNode }) {
+  const { pathname } = useLocation();
+  const { isAuthenticated } = useAuth();
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+
   return (
     <div className="app-shell">
       <Navbar />
@@ -10,11 +19,13 @@ export default function AppShell({ children }: { children: ReactNode }) {
       <footer className="site-footer">
         <div className="page-shell">
           <p>
-            SecureShare <span>· Private files. Shared with care.</span>
+            <LockKeyhole size={15} /> SecureShare
           </p>
           <nav aria-label="Footer navigation">
             <Link to="/">Home</Link>
-            <Link to="/dashboard">Your files</Link>
+            <Link to={isAuthenticated ? "/dashboard" : "/login"}>
+              {isAuthenticated ? "My files" : "Log in"}
+            </Link>
           </nav>
         </div>
       </footer>

@@ -1,160 +1,134 @@
-﻿import { useState } from "react";
+import { useState } from "react";
 import { Search } from "lucide-react";
-import { Button, PageHeader, StatCard } from "../components/common/UI";
-import toast from "react-hot-toast";
-
 import { getApiError } from "../api/axios";
+import { Button, PageHeader } from "../components/common/UI";
 import EmptyState from "../components/common/EmptyState";
 import LoadingSkeleton from "../components/common/LoadingSkeleton";
-
+import DeleteModal from "../components/files/DeleteModal";
 import FileTable from "../components/files/FileTable";
 import FileUpload from "../components/files/FileUpload";
 import ShareModal from "../components/files/ShareModal";
-import { useDeleteFile, useFiles } from "../hooks/useFiles";
+import { useFiles } from "../hooks/useFiles";
 import type { StoredFile } from "../types";
 
+const filters = ["All files", "Documents", "Images"];
+const pageSize = 100;
+
 export default function Dashboard() {
-  const [selectedFile, setSelectedFile] = useState<StoredFile | null>(null);
+  const [action, setAction] = useState<{ kind: "share" | "delete"; file: StoredFile } | null>(null);
   const [offset, setOffset] = useState(0);
   const [search, setSearch] = useState("");
-  const [filter, setFilter] = useState("All files");
+  const [filter, setFilter] = useState(filters[0]);
   const filesQuery = useFiles(offset);
-  const deleteMutation = useDeleteFile();
+  const files = filesQuery.data ?? [];
+  const paginated = offset > 0 || files.length === pageSize;
 
-  function handleDelete(fileId: string) {
-    deleteMutation.mutate(fileId, {
-      onSuccess: () => toast.success("File deleted."),
-      onError: (error) =>
-        toast.error(getApiError(error, "Could not delete file.")),
-    });
+  const visibleFiles = files.filter((file) => {
+    const isDocument = ["pdf", "docx", "txt"].includes(file.extension.toLowerCase());
+    return (
+      file.original_filename.toLowerCase().includes(search.trim().toLowerCase()) &&
+      (filter === "All files" || (isDocument ? filter === "Documents" : filter === "Images"))
+    );
+  });
+
+  function clearFilters() {
+    setSearch("");
+    setFilter(filters[0]);
   }
-
-  const files = filesQuery.data || [];
-
-  const visibleFiles = files.filter(
-    (file) =>
-      file.original_filename.toLowerCase().includes(search.toLowerCase()) &&
-      (filter === "All files" ||
-        (filter === "Documents"
-          ? ["pdf", "docx", "txt"].includes(file.extension.toLowerCase())
-          : ["png", "jpg", "jpeg"].includes(file.extension.toLowerCase())))
-  );
 
   return (
     <main className="page-shell workspace-page">
-      <PageHeader
-        eyebrow="Your workspace"
-        title="Everything in your"
-        accent="control."
-        description="Upload files, review metadata, and create secure share links."
-      />
-      <section className="stats-row" aria-label="Workspace summary">
-        <StatCard
-          label="Files on this page"
-          value={filesQuery.isLoading ? "—" : files.length}
+      <PageHeader eyebrow="Private workspace" title="my files." />
+      <div className="workspace-grid">
+        <FileUpload
+          onUploaded={() => {
+            setOffset(0);
+            clearFilters();
+          }}
         />
-        <StatCard
-          label="Active links"
-          value="—"
-          hint="Link totals are not available."
-        />
-        <StatCard
-          label="Expiring soon"
-          value="—"
-          hint="Expiry totals are not available."
-        />
-      </section>
-      <FileUpload />
-      <section className="files-section" aria-labelledby="files-heading">
-        <div className="section-heading">
-          <div>
-            <p className="eyebrow">Private storage</p>
-            <h2 id="files-heading">Your files</h2>
-          </div>
-          <p>{files.length} files on this page</p>
-        </div>
-        <div className="file-filters">
-          <div className="search-control">
-            <Search size={18} aria-hidden="true" />
-            <label className="sr-only" htmlFor="file-search">
-              Search files on this page
+        <section className="files-panel surface" aria-label="File library">
+          <div className="file-filters">
+            <label className="search-control">
+              <Search size={19} aria-hidden="true" />
+              <span className="sr-only">Search files on this page</span>
+              <input
+                type="search"
+                className="input-field"
+                placeholder={paginated ? "Search files on this page" : "Search files"}
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
             </label>
-            <input
-              id="file-search"
-              type="search"
-              className="input-field"
-              placeholder="Search files on this page"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
+            <div className="segmented-control" role="group" aria-label="Filter files">
+              {filters.map((item) => (
+                <button
+                  type="button"
+                  key={item}
+                  aria-pressed={filter === item}
+                  onClick={() => setFilter(item)}
+                >
+                  {item}
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="filter-chips" aria-label="Filter files">
-            {["All files", "Documents", "Images"].map((item) => (
-              <button
-                type="button"
-                key={item}
-                className={`btn-secondary ${
-                  filter === item ? "is-active" : ""
-                }`}
-                aria-pressed={filter === item}
-                onClick={() => setFilter(item)}
+          {filesQuery.isLoading ? (
+            <LoadingSkeleton rows={4} />
+          ) : filesQuery.isError ? (
+            <div className="empty-state" role="alert">
+              <p>{getApiError(filesQuery.error, "Could not load files.")}</p>
+              <Button
+                variant="secondary"
+                onClick={() => filesQuery.refetch()}
+                busy={filesQuery.isFetching}
               >
-                {item}
-              </button>
-            ))}
-          </div>
-        </div>
-        {filesQuery.isLoading ? (
-          <LoadingSkeleton rows={5} />
-        ) : filesQuery.isError ? (
-          <div className="error-notice" role="alert">
-            {getApiError(filesQuery.error, "Could not load files.")}
-          </div>
-        ) : files.length === 0 ? (
-          <EmptyState />
-        ) : visibleFiles.length === 0 ? (
-          <div className="surface p-8 text-center">
-            <h3>No matching files</h3>
-            <p className="page-description">Try another name or file type.</p>
-            <Button
-              variant="secondary"
-              className="mt-5"
-              onClick={() => {
-                setSearch("");
-                setFilter("All files");
-              }}
-            >
-              Clear filters
-            </Button>
-          </div>
-        ) : (
-          <FileTable
-            files={visibleFiles}
-            onDelete={handleDelete}
-            onShare={setSelectedFile}
-            isDeleting={deleteMutation.isPending}
-          />
-        )}
-        <div className="pagination">
-          <Button
-            variant="secondary"
-            disabled={offset === 0 || filesQuery.isFetching}
-            onClick={() => setOffset(Math.max(0, offset - 100))}
-          >
-            Previous
-          </Button>
-          <span>Page {Math.floor(offset / 100) + 1}</span>
-          <Button
-            variant="secondary"
-            disabled={files.length < 100 || filesQuery.isFetching}
-            onClick={() => setOffset(offset + 100)}
-          >
-            Next
-          </Button>
-        </div>
-      </section>
-      {selectedFile && (
-        <ShareModal file={selectedFile} onClose={() => setSelectedFile(null)} />
+                Retry
+              </Button>
+            </div>
+          ) : files.length === 0 && !offset ? (
+            <EmptyState />
+          ) : visibleFiles.length === 0 ? (
+            <div className="empty-state">
+              <h3>{files.length ? "No matching files" : "No more files"}</h3>
+              {files.length > 0 && (
+                <Button variant="secondary" onClick={clearFilters}>
+                  Clear filters
+                </Button>
+              )}
+            </div>
+          ) : (
+            <FileTable
+              files={visibleFiles}
+              onShare={(file) => setAction({ kind: "share", file })}
+              onDelete={(file) => setAction({ kind: "delete", file })}
+            />
+          )}
+          {paginated && (
+            <div className="pagination">
+              <Button
+                variant="secondary"
+                disabled={!offset || filesQuery.isFetching}
+                onClick={() => setOffset(offset - pageSize)}
+              >
+                Previous
+              </Button>
+              <span>Page {offset / pageSize + 1}</span>
+              <Button
+                variant="secondary"
+                disabled={files.length < pageSize || filesQuery.isFetching}
+                onClick={() => setOffset(offset + pageSize)}
+              >
+                Next
+              </Button>
+            </div>
+          )}
+        </section>
+      </div>
+      {action?.kind === "share" && (
+        <ShareModal file={action.file} onClose={() => setAction(null)} />
+      )}
+      {action?.kind === "delete" && (
+        <DeleteModal file={action.file} onClose={() => setAction(null)} />
       )}
     </main>
   );
