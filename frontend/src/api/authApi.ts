@@ -6,11 +6,7 @@ export interface Credentials {
   password: string;
 }
 
-export interface Registration extends Credentials {
-  name: string;
-}
-
-export async function registerUser(data: Registration): Promise<User> {
+export async function registerUser(data: Credentials): Promise<User> {
   const response = await api.post("/auth/register", {
     email: data.email,
     password: data.password,

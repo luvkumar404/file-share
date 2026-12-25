@@ -1,0 +1,23 @@
+:root {
+  --honu-bg: #fafaf7;
+  --honu-surface: #fff;
+  --honu-surface-muted: #edede7;
+  --honu-stage: #f1f1ec;
+  --honu-ink: #111;
+  --honu-line: #111;
+  --honu-ink-muted: #55554f;
+  --honu-ink-subtle: #6e6e66;
+  --honu-blue: #2b4cff;
+  --honu-tomato: #ff4a1c;
+  --honu-tomato-text: #d93a0e;
+  --honu-yellow: #ffd23f;
+  --honu-violet: #7b5cff;
+  --honu-violet-text: #5b3ce6;
+  --font-ui: "Archivo Variable", sans-serif;
+  --font-mono: "JetBrains Mono Variable", monospace;
+  --outline: 2px solid var(--honu-line);
+  --shadow: 4px 4px 0 var(--honu-line);
+  --radius-card: 18px;
+  --radius-panel: 22px;
+  --radius-button: 12px;
+}

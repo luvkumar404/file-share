@@ -1,88 +1,59 @@
-import { Eye, FileText, MoreHorizontal, Share2, Trash2 } from "lucide-react";
+import { FileText, Image, Link2, Trash2 } from "lucide-react";
 import { Link } from "react-router-dom";
-import { Chip } from "../common/UI";
+import { Button } from "../common/UI";
 import { formatDate } from "../../utils/formatDate";
 import { formatFileSize } from "../../utils/formatFileSize";
 import type { StoredFile } from "../../types";
 
 export interface FileRowProps {
   file: StoredFile;
-  onDelete: (id: string) => void;
+  onDelete: (file: StoredFile) => void;
   onShare: (file: StoredFile) => void;
-  isDeleting: boolean;
 }
 
-export default function FileRow({
-  file,
-  onDelete,
-  onShare,
-  isDeleting,
-}: FileRowProps) {
+export function FileIcon({ file }: { file: StoredFile }) {
+  const image = file.content_type?.startsWith("image/") || /^(jpe?g|png)$/i.test(file.extension);
+  const Icon = image ? Image : FileText;
+  return (
+    <span className={image ? "file-icon image-icon" : "file-icon"}>
+      <Icon size={22} aria-hidden="true" />
+    </span>
+  );
+}
+
+export default function FileRow({ file, onDelete, onShare }: FileRowProps) {
   return (
     <div className="file-row" role="row">
-      <div className="file-identity" role="cell">
-        <span className="file-icon">
-          <FileText size={23} aria-hidden="true" />
-        </span>
-        <div className="min-w-0">
-          <Link to={`/files/${file.id}`} className="file-name">
-            {file.original_filename}
-          </Link>
-          <p>
-            {file.extension.toUpperCase()} · {formatFileSize(file.size_bytes)}
-          </p>
-        </div>
+      <div role="cell" className="min-w-0">
+        <Link to={`/files/${file.id}`} className="file-identity">
+          <FileIcon file={file} />
+          <div className="min-w-0">
+            <span className="file-name">{file.original_filename}</span>
+            <p>
+              {file.extension.toUpperCase()} · {formatFileSize(file.size_bytes)}
+            </p>
+          </div>
+        </Link>
       </div>
       <div className="file-date" role="cell">
-        <span className="mobile-label">Uploaded </span>
+        <span className="sr-only">Uploaded </span>
         {formatDate(file.created_at)}
       </div>
-      <div role="cell">
-        <Chip>Private storage</Chip>
-      </div>
       <div className="file-actions" role="cell">
-        <details
-          className="action-menu"
-          onBlur={(event) => {
-            if (!event.currentTarget.contains(event.relatedTarget))
-              event.currentTarget.open = false;
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              event.currentTarget.open = false;
-              event.currentTarget.querySelector("summary")?.focus();
-            }
-          }}
+        <Button
+          variant="secondary"
+          onClick={() => onShare(file)}
+          aria-label={`Share ${file.original_filename}`}
         >
-          <summary aria-label={`Actions for ${file.original_filename}`}>
-            <MoreHorizontal size={21} />
-          </summary>
-          <div className="dropdown-menu">
-            <Link to={`/files/${file.id}`}>
-              <Eye size={17} />
-              View file
-            </Link>
-            <button
-              type="button"
-              onClick={(event) => {
-                onShare(file);
-                event.currentTarget.closest("details")?.removeAttribute("open");
-              }}
-            >
-              <Share2 size={17} />
-              Share file
-            </button>
-            <button
-              type="button"
-              className="danger-text"
-              disabled={isDeleting}
-              onClick={() => onDelete(file.id)}
-            >
-              <Trash2 size={17} />
-              Delete file
-            </button>
-          </div>
-        </details>
+          <Link2 size={17} /> Share
+        </Button>
+        <button
+          className="trash-button"
+          aria-label={`Delete ${file.original_filename}`}
+          onClick={() => onDelete(file)}
+        >
+          <Trash2 size={18} />
+        </button>
       </div>
     </div>
   );

@@ -1,11 +1,8 @@
-﻿import { useMemo, useRef, useState } from "react";
-import type { DragEvent } from "react";
+import { useRef, useState } from "react";
 import { CloudUpload, ShieldCheck } from "lucide-react";
-import { Button, Chip, Dropzone, FieldError, ProgressBar } from "../common/UI";
-import { LineIllustration } from "../landing/LandingVisuals";
-import UploadCard from "./UploadCard";
 import toast from "react-hot-toast";
-
+import { Button, Dropzone, FieldError, ProgressBar } from "../common/UI";
+import UploadCard from "./UploadCard";
 import { getApiError } from "../../api/axios";
 import { useUploadFile } from "../../hooks/useFiles";
 import {
@@ -13,183 +10,124 @@ import {
   MAX_FILE_SIZE_BYTES,
   MAX_FILE_SIZE_MB,
 } from "../../utils/constants";
-import { formatFileSize } from "../../utils/formatFileSize";
 
-function getExtension(fileName: string) {
-  return fileName.split(".").pop()?.toLowerCase() || "";
+function validate(file: File) {
+  const extension = file.name.slice(file.name.lastIndexOf(".") + 1).toLowerCase();
+  if (!file.name.includes(".") || !ALLOWED_FILE_EXTENSIONS.includes(extension))
+    return "Choose a PDF, DOCX, TXT, PNG, JPG or JPEG file.";
+  if (!file.size) return "This file is empty. Choose another file.";
+  if (file.size > MAX_FILE_SIZE_BYTES) return `Choose a file up to ${MAX_FILE_SIZE_MB} MB.`;
+  return "";
 }
 
-export default function FileUpload() {
+export default function FileUpload({ onUploaded }: { onUploaded: () => void }) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [file, setFile] = useState<File | null>(null);
   const [progress, setProgress] = useState(0);
-  const [isDragging, setIsDragging] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const upload = useUploadFile();
+  const error = file ? validate(file) : "";
 
-  const selectedFileError = useMemo(() => {
-    if (!selectedFile) return "";
-    const extension = getExtension(selectedFile.name);
+  function select(next: File | null) {
+    if (upload.isPending) return;
+    upload.reset();
+    setFile(next);
+    setProgress(0);
+  }
 
-    if (!ALLOWED_FILE_EXTENSIONS.includes(extension)) {
-      return "This file type is not allowed.";
-    }
-    if (selectedFile.size > MAX_FILE_SIZE_BYTES) {
-      return `File must be ${MAX_FILE_SIZE_MB} MB or smaller.`;
-    }
-    return "";
-  }, [selectedFile]);
-
-  const uploadMutation = useUploadFile();
-
-  function uploadSelectedFile() {
-    if (!selectedFile) return;
-    uploadMutation.mutate(
+  function submit() {
+    if (!file || error) return;
+    upload.mutate(
       {
-        file: selectedFile,
+        file,
         onUploadProgress: (event) => {
-          if (!event.total) return;
-          setProgress(Math.round((event.loaded * 100) / event.total));
+          if (event.total) setProgress(Math.round((event.loaded * 100) / event.total));
         },
       },
       {
         onSuccess: () => {
-          toast.success("File scanned and uploaded.");
-          setSelectedFile(null);
+          toast.success("File scanned and stored privately.");
+          setFile(null);
           setProgress(0);
+          onUploaded();
         },
-        onError: (error) => {
-          toast.error(getApiError(error, "Upload failed."));
-          setProgress(0);
-        },
+        onError: () => setProgress(0),
       }
     );
   }
 
-  function handleFile(file: File) {
-    setSelectedFile(file);
-    setProgress(0);
-  }
-
-  function handleDrop(event: DragEvent<HTMLDivElement>) {
-    event.preventDefault();
-    setIsDragging(false);
-    const file = event.dataTransfer.files?.[0];
-    if (file) handleFile(file);
-  }
-
-  function handleSubmit() {
-    if (!selectedFile || selectedFileError) {
-      toast.error(selectedFileError || "Choose a file first.");
-      return;
-    }
-    uploadSelectedFile();
-  }
-
-  const statusText = uploadMutation.isPending
-    ? progress < 100
-      ? "Uploading file to scanner..."
-      : "Finishing malware scan and secure storage..."
-    : "Files are scanned before they are stored.";
-
   return (
-    <section
-      id="file-upload"
-      className="upload-section"
-      aria-labelledby="upload-heading"
-      tabIndex={-1}
-    >
-      <div className="section-heading">
-        <div>
-          <p className="eyebrow">Upload</p>
-          <h2 id="upload-heading">A safer place for your files.</h2>
-          <p>PDF, DOCX, TXT, PNG, JPG, JPEG up to {MAX_FILE_SIZE_MB} MB.</p>
-        </div>
-        <span className="chip">
-          <ShieldCheck size={16} />
-          Malware scan
-        </span>
-      </div>
-      <Dropzone
-        dragging={isDragging}
-        onDragOver={(event) => {
-          event.preventDefault();
-          setIsDragging(true);
-        }}
-        onDragLeave={() => setIsDragging(false)}
-        onDrop={handleDrop}
-      >
-        <input
-          ref={inputRef}
-          type="file"
-          className="sr-only"
-          aria-label="Choose a file to upload"
-          accept=".pdf,.docx,.txt,.png,.jpg,.jpeg"
-          disabled={uploadMutation.isPending}
-          onChange={(event) => {
-            const file = event.target.files?.[0];
-            if (file) handleFile(file);
-          }}
-        />
-        <LineIllustration kind="upload" />
-        <p>
-          Drag a file here or{" "}
-          <button
-            type="button"
-            className="text-link"
-            onClick={() => inputRef.current?.click()}
-            disabled={uploadMutation.isPending}
+    <section className="upload-section surface" aria-labelledby="upload-heading">
+      <h2 id="upload-heading">upload a file.</h2>
+      {file ? (
+        <>
+          <UploadCard
+            file={file}
+            error={error}
+            pending={upload.isPending}
+            progress={progress}
+            onRemove={() => select(null)}
+          />
+          {upload.isPending && (
+            <ProgressBar
+              value={progress}
+              label={progress < 100 ? "Uploading…" : "Scanning and storing…"}
+            />
+          )}
+          {upload.isError && <FieldError>{getApiError(upload.error, "Upload failed.")}</FieldError>}
+          <Button
+            className="w-full"
+            onClick={submit}
+            busy={upload.isPending}
+            disabled={Boolean(error)}
           >
-            browse
-          </button>
-        </p>
-        <p className="field-hint">
-          Allowed documents and images. Maximum {MAX_FILE_SIZE_MB} MB.
-        </p>
-      </Dropzone>
-      {selectedFile && (
-        <UploadCard
-          file={selectedFile}
-          error={selectedFileError}
-          pending={uploadMutation.isPending}
-          failed={uploadMutation.isError}
-          progress={progress}
-          onRemove={() => setSelectedFile(null)}
-        />
+            <CloudUpload size={18} />
+            {upload.isPending ? "Uploading…" : upload.isError ? "Retry upload" : "Upload securely"}
+          </Button>
+        </>
+      ) : (
+        <>
+          <Dropzone
+            dragging={dragging}
+            onDragOver={(event) => {
+              event.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(event) => {
+              event.preventDefault();
+              setDragging(false);
+              if (event.dataTransfer.files.length > 1) toast.error("Choose one file at a time.");
+              else if (event.dataTransfer.files[0]) select(event.dataTransfer.files[0]);
+            }}
+          >
+            <input
+              ref={inputRef}
+              type="file"
+              hidden
+              aria-label="Choose a file to upload"
+              accept={ALLOWED_FILE_EXTENSIONS.map((ext) => "." + ext).join(",")}
+              onChange={(event) => {
+                const chosen = event.target.files?.[0];
+                if (chosen) select(chosen);
+              }}
+            />
+            <img src="/folder.svg" alt="" width="60" height="48" />
+            <p>{dragging ? "Drop to select" : "Drag and drop a file"}</p>
+            <Button onClick={() => inputRef.current?.click()}>
+              <CloudUpload size={19} /> Choose file
+            </Button>
+            <p className="field-hint">
+              PDF, DOCX, TXT, PNG, JPG, JPEG
+              <br />
+              Up to {MAX_FILE_SIZE_MB} MB per file
+            </p>
+          </Dropzone>
+          <p className="scan-caption">
+            <ShieldCheck size={18} /> Scanned before storage
+          </p>
+        </>
       )}
-      {uploadMutation.isPending && (
-        <ProgressBar value={progress} label={statusText} />
-      )}
-      {uploadMutation.isError && (
-        <FieldError>
-          {getApiError(uploadMutation.error, "Upload failed.")}
-        </FieldError>
-      )}
-      {uploadMutation.isError &&
-        /malware detected|infected/i.test(
-          getApiError(uploadMutation.error)
-        ) && (
-          <div className="mt-4">
-            <Chip tone="danger">Infected</Chip>
-          </div>
-        )}
-      {uploadMutation.isSuccess && !selectedFile && (
-        <div className="mt-4" role="status">
-          <Chip tone="success">Clean · Stored privately</Chip>
-        </div>
-      )}
-      <Button
-        type="button"
-        className="mt-5"
-        onClick={handleSubmit}
-        busy={uploadMutation.isPending}
-        disabled={!selectedFile || Boolean(selectedFileError)}
-      >
-        <CloudUpload size={17} />
-        {uploadMutation.isPending
-          ? "Uploading..."
-          : uploadMutation.isError
-          ? "Retry upload"
-          : "Upload securely"}
-      </Button>
     </section>
   );
 }

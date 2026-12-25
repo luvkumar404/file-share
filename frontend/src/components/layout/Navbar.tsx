@@ -1,6 +1,5 @@
-import { useState } from "react";
-import { Link, NavLink, useNavigate } from "react-router-dom";
-import { LogOut, Menu, X } from "lucide-react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { ArrowUpRight, LogOut } from "lucide-react";
 import { useAuth } from "../../hooks/useAuth";
 import Brand from "./Brand";
 import { Button } from "../common/UI";
@@ -8,61 +7,45 @@ import { Button } from "../common/UI";
 export default function Navbar() {
   const { isAuthenticated, logout, user } = useAuth();
   const navigate = useNavigate();
-  const [open, setOpen] = useState(false);
-
-  function handleLogout() {
-    logout();
-    navigate("/");
-  }
+  const { pathname } = useLocation();
 
   return (
     <header className="site-header">
-      <div className="site-header-inner page-shell">
+      <div className="page-shell site-header-inner">
         <Brand />
-        <Button
-          type="button"
-          variant="secondary"
-          className="mobile-menu-button icon-button"
-          aria-label={open ? "Close navigation" : "Open navigation"}
-          aria-expanded={open}
-          aria-controls="main-navigation"
-          onClick={() => setOpen(!open)}
-        >
-          {open ? <X size={21} /> : <Menu size={21} />}
-        </Button>
-        <nav
-          id="main-navigation"
-          className={`site-navigation ${open ? "is-open" : ""}`}
-          aria-label="Main navigation"
-          onClick={() => setOpen(false)}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              setOpen(false);
-              event.currentTarget.parentElement
-                ?.querySelector<HTMLButtonElement>(".mobile-menu-button")
-                ?.focus();
-            }
-          }}
-        >
+        <nav className="site-navigation" aria-label="Main navigation">
           {isAuthenticated ? (
             <>
-              <NavLink to="/dashboard" className="nav-text">
-                Dashboard
-              </NavLink>
               <span className="user-email">{user?.email}</span>
-              <Button type="button" variant="secondary" onClick={handleLogout}>
+              <Link key="files" to="/dashboard" className="nav-text">
+                My files
+              </Link>
+              <Button
+                aria-label="Log out"
+                variant="secondary"
+                onClick={() => {
+                  logout();
+                  navigate("/");
+                }}
+              >
                 <LogOut size={17} />
-                Logout
+                <span className="logout-label">Log out</span>
               </Button>
             </>
           ) : (
             <>
-              <Link to="/login" className="btn-secondary">
-                Login
-              </Link>
-              <Link to="/register" className="btn-primary">
-                Register
-              </Link>
+              {pathname !== "/login" && (
+                <Link to="/login" className="nav-text">
+                  Log in
+                </Link>
+              )}
+              {pathname !== "/register" && (
+                <Link to="/register" className="btn-primary">
+                  <span className="wide-label">Create account</span>
+                  <span className="short-label">Sign up</span>
+                  <ArrowUpRight size={18} />
+                </Link>
+              )}
             </>
           )}
         </nav>

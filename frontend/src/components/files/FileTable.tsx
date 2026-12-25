@@ -1,4 +1,4 @@
-﻿import FileRow from "./FileRow";
+import FileRow from "./FileRow";
 import type { FileRowProps } from "./FileRow";
 import type { StoredFile } from "../../types";
 
@@ -11,10 +11,7 @@ export default function FileTable({
       <div className="file-table-heading" role="row">
         <span role="columnheader">File</span>
         <span role="columnheader">Uploaded</span>
-        <span role="columnheader">Storage</span>
-        <span role="columnheader" className="sr-only">
-          Actions
-        </span>
+        <span role="columnheader">Actions</span>
       </div>
       {files.map((file) => (
         <FileRow key={file.id} file={file} {...props} />
