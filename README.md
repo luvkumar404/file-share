@@ -1,39 +1,97 @@
-# Secure File Sharing
+# <img src="frontend/public/folder.svg" alt="" width="40"> SecureShare
 
-Private file uploads, ClamAV scanning, Cloudinary authenticated storage, and expiring public shares. Bun/Hono API, PostgreSQL/Prisma, React/Vite frontend.
+Share a private file through an expiring link. Recipients can download it without creating an account.
 
-## Features
+[Objective](#objective) · [Tech stack](#tech-stack) · [Architecture](#architecture) · [Folder structure](#folder-structure) · [Local setup](#local-development) · [Deployment](#production-deployment) · [API](#api-reference) · [Contributing](#contributing) · [License](#license)
 
-- Register and sign in with email and password; authenticated users manage their own files.
-- Upload PDF, DOCX, TXT, PNG, JPG, and JPEG files, with a default limit of 10 MiB per file. Uploads undergo extension, basic content-signature, and malware checks before storage.
-- Create expiring share links with optional password protection. Recipients can download without an account.
-- Revoke shares and delete files from the dashboard. Public downloads use short-lived Cloudinary URLs.
-- Record upload, deletion, share creation, and download events in PostgreSQL.
+## Objective
 
-## Project layout
+SecureShare lets a file owner decide how long a download stays available and whether the recipient needs a password. The service checks each upload for malware before storing it and keeps a record of sharing activity.
+
+- **Upload** a PDF, DOCX, TXT, PNG, JPG, or JPEG file up to 10 MiB by default. The API checks the extension and file contents, then runs ClamAV.
+- **Share** a link with an expiry time and an optional password. Each successful access check returns a temporary download URL.
+- **Revoke** a link to stop new download URLs from being issued, or delete the file from the dashboard. An existing download URL can still work until it expires.
+
+## Tech stack
+
+| Layer | Technologies | Role |
+| --- | --- | --- |
+| 🖥️ Frontend | React, TypeScript, Vite, Tailwind CSS | Dashboard, upload forms, and public download page |
+| 🔄 Client data | React Router, TanStack Query, Axios | Navigation, API requests, and caching |
+| ⚡ Backend | Bun, Hono, TypeScript | HTTP routes, file validation, and sharing |
+| 🔐 Authentication | JWT, Bun password hashing, Zod | Sign-in, access control, and request validation |
+| 🗄️ Database | PostgreSQL, Prisma | Users, file metadata, share links, access logs, and rate limits |
+| 🛡️ Malware scanning | ClamAV, FreshClam | Upload scans and signature updates |
+| ☁️ File storage | Cloudinary | Authenticated assets and signed downloads |
+| 🐳 Deployment | Docker Compose, Nginx | Service orchestration, static hosting, and API proxying |
+| 🧪 Automation | Bun test, ESLint, GitHub Actions | Tests, linting, type checks, and container builds |
+
+## Architecture
+
+In production, a TLS reverse proxy forwards requests to Nginx. Nginx serves the React app and forwards `/api` requests to Hono. In local development, Vite serves the app and the browser calls the API directly.
+
+![SecureShare architecture showing the React client, Nginx, the Bun and Hono API, ClamAV, PostgreSQL, and direct signed downloads from Cloudinary](docs/architecture.png)
+
+[View full size](docs/architecture.png) · [Editable Excalidraw file](docs/architecture.excalidraw) — download the file and open it in [Excalidraw](https://excalidraw.com/).
+
+1. **Upload.** The [files route](backend/src/routes/files.ts) authenticates the owner and validates the file. The [scanner](backend/src/services/malware.ts) rejects infected files. If scanning fails, the API returns `503` and stops the upload.
+2. **Storage.** The API sends clean files to [Cloudinary](backend/src/services/cloudinary.ts) and saves their identifiers, metadata, and upload events in [PostgreSQL](backend/prisma/schema.prisma).
+3. **Download.** The [shares route](backend/src/routes/shares.ts) checks the token, expiry, revocation status, and optional password. It logs the request and returns a signed URL valid for up to 60 seconds by default, capped by the share expiry. The browser downloads the file directly from Cloudinary.
+
+## Folder structure
 
 ```text
-backend/
-  index.ts             Bun server entry point
-  src/                 Hono routes, validation, middleware, and services
-  prisma/              Database schema and versioned migrations
-  tests/               Security and optional database integration tests
-frontend/
-  src/                 React pages, components, hooks, and API client
-  nginx.conf           Production static hosting and /api proxy
-.env.example           Shared configuration template for local development and Compose
-compose.yaml           Database, migrations, scanner signatures, API, and web
-.github/workflows/     CI verification and container builds
+file-share/
+├── .github/workflows/ci.yml     # Automated checks and container builds
+├── .env.example                 # Shared environment template
+├── compose.yaml                 # Production services and volumes
+├── backend/
+│   ├── index.ts                 # Bun server entry point
+│   ├── prisma/                  # Schema and versioned migrations
+│   ├── src/
+│   │   ├── app.ts               # Hono app and health endpoints
+│   │   ├── config/              # Environment validation
+│   │   ├── lib/                 # Prisma client
+│   │   ├── middleware/          # Authentication, errors, and rate limits
+│   │   ├── routes/              # Auth, files, and shares
+│   │   ├── schemas/             # Request schemas
+│   │   ├── services/            # File checks, ClamAV, and Cloudinary
+│   │   └── utils/               # Tokens, passwords, and validation
+│   └── tests/                   # Security and database integration tests
+├── frontend/
+│   ├── nginx.conf               # Production web server and API proxy
+│   ├── public/                  # Static assets and fonts
+│   └── src/
+│       ├── api/                 # HTTP client and API calls
+│       ├── components/          # Reusable UI and file controls
+│       ├── context/             # Authentication state
+│       ├── hooks/               # Auth, file, and share operations
+│       ├── pages/               # Dashboard, sign-in, and download screens
+│       ├── routes/              # Client-side routing
+│       ├── styles/              # Design tokens and page styles
+│       └── utils/               # Constants and formatting
+└── docs/
+    ├── architecture.excalidraw  # Editable diagram
+    └── architecture.png         # README preview
 ```
 
 ## Local development
 
-Requires Bun 1.3.14, Node 22.12+ (or a newer supported Node 22 release), PostgreSQL 16, and ClamAV with current signatures. Node alone cannot run the backend: password hashing and the server use Bun APIs.
+Use Bun 1.3.14 for the API, Node.js 22.12+ and npm for the frontend, PostgreSQL 16, and ClamAV with current signatures. You also need Cloudinary credentials.
 
-1. Create an empty PostgreSQL database for the application. Copy [`.env.example`](.env.example) to `.env` in the repository root. Set `DATABASE_URL` to the database connection URL, fill in your Cloudinary credentials, and set `JWT_SECRET_KEY` to a cryptographically random secret of at least 32 characters. Set `FRONTEND_URL=http://localhost:5173` (an exact origin, with no trailing slash).
-2. In `backend`, run `bun install --frozen-lockfile`, `bun run db:generate`, then `bun run db:deploy` against an **empty** database. Run `bun run dev` (port 8000).
-3. In `frontend`, run `npm ci` and `npm run dev` (port 5173). The development API defaults to `http://localhost:8000`.
-4. Install ClamAV and update its database with `freshclam`. Uploads return 503 when scanning is unavailable; no file is accepted without a successful scan. On Windows, set `CLAMSCAN_PATH` to the absolute executable path.
+### Configure the project
+
+Create an empty PostgreSQL database. From the repository root, copy the [environment template](.env.example) if you do not already have a `.env` file.
+
+```sh
+cp -n .env.example .env
+```
+
+Set `DATABASE_URL`, fill in the three `CLOUDINARY_*` values, and set `JWT_SECRET_KEY` to a cryptographically random secret of at least 32 characters. Keep `FRONTEND_URL=http://localhost:5173` for local development. The origin must have no trailing slash.
+
+### Set up ClamAV
+
+Install ClamAV and run `freshclam` to download its signature databases. On Windows, set `CLAMSCAN_PATH` to the absolute path of `clamscan.exe`.
 
 On macOS with Homebrew, run these commands to set up scanning. The API runs `clamscan` for each upload, so it does not require a running `clamd` service.
 
@@ -49,7 +107,9 @@ clamscan --no-summary README.md
 
 Run `freshclam` regularly to keep signatures current. If the API cannot find `clamscan`, set `CLAMSCAN_PATH` in the root `.env` to the path printed by `command -v clamscan` and restart the API.
 
-After configuring the root `.env`, start the API from the repository root.
+### Start the API and frontend
+
+From the repository root, install the backend dependencies, apply the migrations to the empty database, and start the API.
 
 ```sh
 cd backend
@@ -59,7 +119,7 @@ bun run db:deploy
 bun run dev
 ```
 
-In a second terminal, start the frontend from the repository root:
+In a second terminal, start the frontend from the repository root.
 
 ```sh
 cd frontend
@@ -174,8 +234,20 @@ npm audit
 
 On PowerShell set `$env:RUN_DB_TESTS="true"` before `bun test`. Tests use an isolated database URL supplied through `DATABASE_URL`; never point integration tests at production. They create and remove their own test users and metadata. Tests do not upload to Cloudinary. Container startup and actual scanning/downloads must also pass the staging smoke test above before launch.
 
+## Contributing
+
+1. Fork the repository, clone your fork, and create a branch for one change, such as `git switch -c fix/share-expiry`.
+2. Follow [local development](#local-development). Keep credentials in the root `.env` and document any new settings in [`.env.example`](.env.example) using placeholders.
+3. Add a regression test for a bug fix. For database changes, include a Prisma migration. For architecture changes, update the Excalidraw source and export the PNG alongside it.
+4. Run the relevant [verification checks](#verification). Use an isolated PostgreSQL database for integration tests.
+5. Open a pull request describing the problem, the change, and what you tested. Include screenshots for visual changes and remove any private file names, tokens, or credentials.
+
 ## References
 
 - [Hono request body limits](https://hono.dev/docs/middleware/builtin/body-limit)
 - [Hono security headers](https://hono.dev/docs/middleware/builtin/secure-headers)
 - [Cloudinary authenticated media and time-limited downloads](https://cloudinary.com/documentation/control_access_to_media)
+
+## License
+
+This repository does not specify a license for the application code. The bundled Inter font has its own [SIL Open Font License 1.1](frontend/public/fonts/Inter-LICENSE.txt).
