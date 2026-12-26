@@ -9,8 +9,8 @@
     "start": "bun run index.ts",
     "typecheck": "tsc --noEmit",
     "test": "bun test",
-    "db:generate": "prisma generate",
-    "db:deploy": "prisma migrate deploy"
+    "db:generate": "bun --env-file=../.env run prisma generate",
+    "db:deploy": "bun --env-file=../.env run prisma migrate deploy"
   },
   "devDependencies": {
     "@types/bun": "latest",

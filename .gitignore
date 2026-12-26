@@ -1,9 +1,7 @@
 # Environment files
 .env
 .env.*
-!.env.example
-backend/.env
-frontend/.env
+!/.env.example
 
 # Dependencies
 node_modules/
