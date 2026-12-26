@@ -1,7 +1,7 @@
 import { z } from "zod";
 import * as dotenv from "dotenv";
 
-dotenv.config({ quiet: true });
+dotenv.config({ path: new URL("../../../.env", import.meta.url), quiet: true });
 
 export const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),

@@ -21,6 +21,7 @@ backend/
 frontend/
   src/                 React pages, components, hooks, and API client
   nginx.conf           Production static hosting and /api proxy
+.env.example           Shared configuration template for local development and Compose
 compose.yaml           Database, migrations, scanner signatures, API, and web
 .github/workflows/     CI verification and container builds
 ```
@@ -29,12 +30,26 @@ compose.yaml           Database, migrations, scanner signatures, API, and web
 
 Requires Bun 1.3.14, Node 22.12+ (or a newer supported Node 22 release), PostgreSQL 16, and ClamAV with current signatures. Node alone cannot run the backend: password hashing and the server use Bun APIs.
 
-1. Create an empty PostgreSQL database for the application. Copy [`backend/.env.example`](backend/.env.example) to `backend/.env`. Set `DATABASE_URL` to that database, real Cloudinary credentials, and a cryptographically random JWT secret of at least 32 characters. Set `FRONTEND_URL=http://localhost:5173` (an exact origin, with no trailing slash).
+1. Create an empty PostgreSQL database for the application. Copy [`.env.example`](.env.example) to `.env` in the repository root. Set `DATABASE_URL` to the database connection URL, fill in your Cloudinary credentials, and set `JWT_SECRET_KEY` to a cryptographically random secret of at least 32 characters. Set `FRONTEND_URL=http://localhost:5173` (an exact origin, with no trailing slash).
 2. In `backend`, run `bun install --frozen-lockfile`, `bun run db:generate`, then `bun run db:deploy` against an **empty** database. Run `bun run dev` (port 8000).
 3. In `frontend`, run `npm ci` and `npm run dev` (port 5173). The development API defaults to `http://localhost:8000`.
 4. Install ClamAV and update its database with `freshclam`. Uploads return 503 when scanning is unavailable; no file is accepted without a successful scan. On Windows, set `CLAMSCAN_PATH` to the absolute executable path.
 
-After configuring `backend/.env`, start the API:
+On macOS with Homebrew, run these commands to set up scanning. The API runs `clamscan` for each upload, so it does not require a running `clamd` service.
+
+```sh
+brew install clamav
+config="$(brew --prefix)/etc/clamav/freshclam.conf"
+if [ ! -f "$config" ]; then
+  sed '/^Example$/d' "$config.sample" > "$config"
+fi
+freshclam
+clamscan --no-summary README.md
+```
+
+Run `freshclam` regularly to keep signatures current. If the API cannot find `clamscan`, set `CLAMSCAN_PATH` in the root `.env` to the path printed by `command -v clamscan` and restart the API.
+
+After configuring the root `.env`, start the API from the repository root.
 
 ```sh
 cd backend
@@ -54,27 +69,27 @@ npm run dev
 
 Open `http://localhost:5173`, register an account, and upload a supported file after ClamAV is ready. Check the local API at `http://localhost:8000/health` and `http://localhost:8000/ready`.
 
-The frontend needs no environment file for the default local setup. To use another API address, copy [`frontend/.env.example`](frontend/.env.example) to `frontend/.env`, set `VITE_API_BASE_URL`, and restart Vite. The root `.env` is used by Docker Compose; the local backend reads `backend/.env` when started from its directory.
+The API, Prisma scripts, and Vite read the same root `.env`. To change the local API address, set `VITE_API_BASE_URL` there and restart Vite. Only use the `VITE_` prefix for public values because Vite includes them in the browser bundle.
 
 ## Production deployment
 
 `compose.yaml` provides PostgreSQL persistence, a migration job, a ClamAV signature updater, the API, and an Nginx frontend. The database and API have no published host ports. The web port binds to `127.0.0.1:8080`.
 
 1. Copy root `.env.example` to `.env` and set a random **alphanumeric** `POSTGRES_PASSWORD`. Compose uses this in a database URL.
-2. Copy `backend/.env.example` to `backend/.env`, configure Cloudinary and a random JWT secret, set `NODE_ENV=production` and `FRONTEND_URL=https://your-domain.example`. Compose supplies the database URL and API port.
+2. In the same `.env`, configure Cloudinary, set a random `JWT_SECRET_KEY` of at least 32 characters, and set `FRONTEND_URL=https://your-domain.example`. Compose sets `NODE_ENV=production`, the database URL, and the API port.
 3. Put a TLS reverse proxy in front of `127.0.0.1:8080`. Disable URL access logging for share routes and preserve the real client address only from trusted proxies. The included Nginx overwrites `X-Real-IP` and `X-Forwarded-For`; never expose the backend directly. If there is another proxy in front of Nginx, configure Nginx `set_real_ip_from` with only that proxy's actual IP ranges and `real_ip_header` appropriately. Without that, users share the outer proxy's rate limit.
 4. Run `docker compose config --quiet`, then `docker compose up --build -d`. Initial ClamAV signature download can take several minutes. Inspect `docker compose ps` and `docker compose logs signatures migrate backend`.
 5. Verify `/api/health` and `/api/ready`, then register, log in, upload a clean file, create a password-protected share, download it, revoke it, and check that new download requests fail. Check scanner rejection using the official harmless EICAR antivirus test file in a staging environment.
 
-The production frontend uses `/api`. For separate hosting, set `VITE_API_BASE_URL` at build time, adjust the frontend CSP `connect-src`, allow the exact frontend origin in the backend, and retain a trusted proxy in front of the API. Vite preview is for local verification, not production hosting.
+The Compose frontend uses `/api`. Its Docker build does not read the root `.env`. For separate hosting, set `VITE_API_BASE_URL` at build time, adjust the frontend CSP `connect-src`, allow the exact frontend origin in the backend, and retain a trusted proxy in front of the API. Vite preview is for local verification, not production hosting.
 
 ### Existing databases
 
-Do **not** apply the initial migration directly to a populated database previously managed with `prisma db push`. Back it up and test a restore first. The initial migration records the original schema; the second adds indexes and rate limiting. For an existing database that exactly matches the original schema, run `bunx prisma migrate resolve --applied 20261127000000_initial`, then `bun run db:deploy`. Resolve any schema drift in staging first. Never use `migrate reset` in production.
+Do **not** apply the initial migration directly to a populated database previously managed with `prisma db push`. Back it up and test a restore first. The initial migration records the original schema; the second adds indexes and rate limiting. For an existing database that exactly matches the original schema, run `bun --env-file=../.env run prisma migrate resolve --applied 20261127000000_initial`, then `bun run db:deploy`. Resolve any schema drift in staging first. Never use `migrate reset` in production.
 
 ### Configuration
 
-See `backend/.env.example` for all settings. JWT signing is restricted to HS256. Passwords are bounded to 128 characters; registration and optional share passwords require at least eight. API bodies are bounded before parsing; the upload setting defaults to 10 MiB. If increasing it, update Nginx `client_max_body_size` too. JSON auth/share bodies are limited to 4 KiB.
+See [`.env.example`](.env.example) for all settings. JWT signing is restricted to HS256. Passwords are bounded to 128 characters; registration and optional share passwords require at least eight. API bodies are bounded before parsing; the upload setting defaults to 10 MiB. If increasing it, update Nginx `client_max_body_size` too. JSON auth/share bodies are limited to 4 KiB.
 
 | Variable | Default / requirement |
 | --- | --- |
@@ -131,9 +146,9 @@ Application rate limits apply per client address: registration allows 5 requests
 
 ## Troubleshooting
 
-- **API exits with invalid environment variables:** check `backend/.env` against the configuration table and start the API from `backend/`. Cloudinary settings are required at startup.
+- **API exits with invalid environment variables:** check the root `.env` against the configuration table and start the API from `backend/`. Cloudinary settings are required at startup.
 - **Upload returns 503:** verify `CLAMSCAN_PATH`, signature availability, and scanner execution permissions. In Compose, inspect `docker compose logs signatures backend`.
-  For a local Windows installation in `backend/.local/clamav`, set `CLAMSCAN_PATH` in `backend/.env` to the absolute `clamscan.exe` path and restart the API. Keep the signature database current by running `freshclam.exe --config-file=freshclam.conf` from that installation directory. In `freshclam.conf`, use a Windows path such as `DatabaseDirectory "C:\path\to\file-share\backend\.local\clamav\database"`; forward-slash database paths are rejected by the Windows scanner. The installation and signatures are ignored by Git.
+  For a local Windows installation in `backend/.local/clamav`, set `CLAMSCAN_PATH` in the root `.env` to the absolute `clamscan.exe` path and restart the API. Keep the signature database current by running `freshclam.exe --config-file=freshclam.conf` from that installation directory. In `freshclam.conf`, use a Windows path such as `DatabaseDirectory "C:\path\to\file-share\backend\.local\clamav\database"`; forward-slash database paths are rejected by the Windows scanner. The installation and signatures are ignored by Git.
   A cold Windows scan can take about a minute to load its signatures. If it reaches the default 60-second limit, set `SCAN_TIMEOUT_MS="90000"` locally and restart the API; keep scanning enforced rather than accepting unscanned files.
 - **Upload returns 413:** check for an empty file or a file exceeding the size limit. Also check the Nginx body limit in production.
 - **Browser requests fail because of CORS:** set `FRONTEND_URL` to the exact frontend origin, including its port, and restart the backend.
